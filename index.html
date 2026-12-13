@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merry Christmas, Zizi — 3D Christmas Tree</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Three.js, OrbitControls & Post-Processing Addons (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <!-- Load Luxury Serif Typography: Cinzel & Playfair Display -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 42%, #0c1729 0%, #050a14 55%, #02040a 100%);
+            color: #ffffff;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+        .glass-pill {
+            background: rgba(8, 15, 29, 0.52);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+    </style>
+</head>
+<body class="relative antialiased">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container" aria-label="Photorealistic 3D Christmas Tree with Merry Christmas, Zizi Greeting"></div>
+
+    <!-- Minimal Floating Corner Control Pill (Unobtrusive, 98% Full-Screen Scene) -->
+    <div id="control-pill" class="fixed bottom-5 right-5 z-20 flex flex-wrap items-center gap-2 glass-pill rounded-full px-3 py-2 transition-all duration-500">
+        <!-- Pause / Spin Toggle -->
+        <button id="btn-spin-toggle" title="Pause or Resume Rotation" class="hover:bg-white/15 active:scale-95 transition-all rounded-full px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 text-emerald-200">
+            <svg id="spin-icon" class="w-3.5 h-3.5 text-emerald-400 transition-transform duration-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            <span id="spin-label">Spinning</span>
+        </button>
+
+        <span class="h-4 w-px bg-white/15"></span>
+
+        <!-- Light Theme Switcher -->
+        <button id="btn-light-theme" title="Change Light & Ornament Theme" class="hover:bg-white/15 active:scale-95 transition-all rounded-full px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 text-amber-100">
+            <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+            </svg>
+            <span id="light-theme-label">Classic Warm Gold</span>
+        </button>
+
+        <span class="h-4 w-px bg-white/15"></span>
+
+        <!-- Text Orbit Speed Toggle -->
+        <button id="btn-text-speed" title="Toggle Greeting Orbit Speed" class="hover:bg-white/15 active:scale-95 transition-all rounded-full px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 text-amber-200/90">
+            <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            <span id="text-speed-label">Orbit: Gentle</span>
+        </button>
+
+        <span class="h-4 w-px bg-white/15"></span>
+
+        <!-- Hide UI Button -->
+        <button id="btn-hide-ui" title="Hide Controls for Pure Full-Screen View" class="hover:bg-white/15 active:scale-95 transition-all rounded-full p-2 text-slate-300 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- Subtle Restore UI Button (Shown only when UI is hidden) -->
+    <button id="btn-show-ui" title="Show Controls" class="fixed bottom-5 right-5 z-20 hidden glass-pill hover:bg-white/15 active:scale-95 transition-all rounded-full p-2.5 text-amber-200/80 hover:text-white">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+        </svg>
+    </button>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. SCENE STATE & FESTIVE PALETTES
+         * ============================================================================
+         */
+        let isAutoRotating = true;
+        let currentLightThemeIndex = 0;
+
+        const textSpeedModes = [
+            { label: "Orbit: Gentle", speed: 0.24 },
+            { label: "Orbit: Lively", speed: 0.52 },
+            { label: "Orbit: Still",  speed: 0.0 }
+        ];
+        let currentTextSpeedIndex = 0;
+
+        const lightThemes = [
+            {
+                name: "Classic Warm Gold",
+                bulbs: [0xffd166, 0xffb703, 0xfff3b0, 0xff9f1c, 0xffe8a3],
+                ornaments: [0xb91c1c, 0xd97706, 0xf59e0b, 0x991b1b, 0xfef3c7],
+                garland: 0xfbbf24,
+                starCore: 0xfff3b0,
+                starEmissive: 0xffa600,
+                treeLightColor: 0xffb347
+            },
+            {
+                name: "Festive Jewel Tones",
+                bulbs: [0xff3b3b, 0xffb703, 0x38bdf8, 0x34d399, 0xf472b6],
+                ornaments: [0xdc2626, 0x1d4ed8, 0x059669, 0xd97706, 0x9333ea],
+                garland: 0xfde047,
+                starCore: 0xffe599,
+                starEmissive: 0xff9500,
+                treeLightColor: 0xffa73b
+            },
+            {
+                name: "Winter Ice & Silver",
+                bulbs: [0x7dd3fc, 0xe0f2fe, 0x818cf8, 0xffffff, 0x5eead4],
+                ornaments: [0x0284c7, 0xe2e8f0, 0x3b82f6, 0x94a3b8, 0xf8fafc],
+                garland: 0xe2e8f0,
+                starCore: 0xf0f9ff,
+                starEmissive: 0x38bdf8,
+                treeLightColor: 0x7dd3fc
+            },
+            {
+                name: "Candy Cane",
+                bulbs: [0xff2a55, 0xffffff, 0xff4d6d, 0xfff1d0, 0xff1e42],
+                ornaments: [0xdc2626, 0xf8fafc, 0x991b1b, 0xffffff, 0xe11d48],
+                garland: 0xf8fafc,
+                starCore: 0xfff3b0,
+                starEmissive: 0xff3b30,
+                treeLightColor: 0xff6b6b
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * 2. THREE.JS SCENE, PROCEDURAL TEXTURES, 3D GREETING & POST-PROCESSING
+         * ============================================================================
+         */
+        let scene, camera, renderer, controls, composer, bloomPass;
+        let treeGroup, starGroup, starMesh, starCoreMesh, starHalo, starPointLight;
+        let ribbonTextGroup, letterMeshes = [], stardustTrail;
+        let fairyLightBulbs = [];
+        let internalTreeLights = [];
+        let ornamentMeshes = [];
+        let garlandMesh;
+        let snowLayers = [];
+        let clock = new THREE.Clock();
+
+        // Deterministic PRNG for organic branch placement
+        function mulberry32(seed) {
+            return function() {
+                let t = seed += 0x6D2B79F5;
+                t = Math.imul(t ^ t >>> 15, t | 1);
+                t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+                return ((t ^ t >>> 14) >>> 0) / 4294967296;
+            };
+        }
+
+        // Procedural soft radial glow texture
+        function createSoftGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(0.22, 'rgba(255, 255, 255, 0.85)');
+            gradient.addColorStop(0.55, 'rgba(255, 255, 255, 0.22)');
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // Procedural pine bark texture
+        function createBarkTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#2d1a0e';
+            ctx.fillRect(0, 0, 256, 512);
+
+            const rand = mulberry32(42);
+            for (let i = 0; i < 950; i++) {
+                const x = rand() * 256;
+                const y = rand() * 512;
+                const w = 2 + rand() * 5;
+                const h = 18 + rand() * 55;
+                const shade = Math.floor(18 + rand() * 46);
+                ctx.fillStyle = `rgb(${shade + 18}, ${shade + 4}, ${Math.max(0, shade - 8)})`;
+                ctx.fillRect(x, y, w, h);
+            }
+
+            const map = new THREE.CanvasTexture(canvas);
+            map.wrapS = map.wrapT = THREE.RepeatWrapping;
+            map.repeat.set(2, 4);
+            return map;
+        }
+
+        // Procedural glistening snow bump & ice crystal sparkle texture
+        function createSnowBumpTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#808080';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const rand = mulberry32(101);
+            for (let i = 0; i < 220; i++) {
+                const x = rand() * 512;
+                const y = rand() * 512;
+                const r = 15 + rand() * 45;
+                const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+                const val = Math.floor(115 + rand() * 35);
+                grad.addColorStop(0, `rgba(${val},${val},${val},0.35)`);
+                grad.addColorStop(1, 'rgba(128,128,128,0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            for (let i = 0; i < 3800; i++) {
+                const x = rand() * 512;
+                const y = rand() * 512;
+                const bright = rand() > 0.5 ? 255 : 35;
+                ctx.fillStyle = `rgb(${bright},${bright},${bright})`;
+                ctx.fillRect(x, y, 1.5, 1.5);
+            }
+
+            const bumpMap = new THREE.CanvasTexture(canvas);
+            bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+            bumpMap.repeat.set(5, 5);
+            return bumpMap;
+        }
+
+        // Procedural Studio & Warm Hearth PMREM Environment Map for Glass/Metallic Ornaments
+        function buildProceduralEnvironment(renderer) {
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            pmremGenerator.compileEquirectangularShader();
+
+            const envScene = new THREE.Scene();
+            envScene.background = new THREE.Color(0x060d1c);
+
+            const panelGeo = new THREE.PlaneGeometry(14, 14);
+            const warmPanel1 = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xffb74d, side: THREE.DoubleSide }));
+            warmPanel1.position.set(8, 2, 8);
+            warmPanel1.lookAt(0, 0, 0);
+            envScene.add(warmPanel1);
+
+            const warmPanel2 = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0xff6f3c, side: THREE.DoubleSide }));
+            warmPanel2.position.set(-9, 1, 6);
+            warmPanel2.lookAt(0, 0, 0);
+            envScene.add(warmPanel2);
+
+            const coolTop = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
+            coolTop.position.set(0, 14, -4);
+            coolTop.lookAt(0, 0, 0);
+            envScene.add(coolTop);
+
+            const dotGeo = new THREE.SphereGeometry(0.45, 8, 8);
+            const dotColors = [0xffffff, 0xffd166, 0xff4d6d, 0x7dd3fc];
+            for (let i = 0; i < 36; i++) {
+                const angle = (i / 36) * Math.PI * 2;
+                const y = -4 + (i % 6) * 2.5;
+                const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: dotColors[i % dotColors.length] }));
+                dot.position.set(Math.cos(angle) * 11, y, Math.sin(angle) * 11);
+                envScene.add(dot);
+            }
+
+            const renderTarget = pmremGenerator.fromScene(envScene, 0.035);
+            pmremGenerator.dispose();
+            return renderTarget.texture;
+        }
+
+        // High-DPI Metallic Gold Canvas Texture for Each Character in "MERRY CHRISTMAS, ZIZI"
+        function createLuxuryLetterTexture(char) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 640;
+            const ctx = canvas.getContext('2d');
+
+            ctx.clearRect(0, 0, 512, 640);
+
+            // Dark obsidian-navy contrast backing pill/halo so snow & fairy lights never wash out the letters
+            const darkBackdrop = ctx.createRadialGradient(256, 325, 30, 256, 325, 240);
+            darkBackdrop.addColorStop(0, 'rgba(3, 7, 18, 0.88)');
+            darkBackdrop.addColorStop(0.55, 'rgba(5, 11, 24, 0.58)');
+            darkBackdrop.addColorStop(0.85, 'rgba(5, 11, 24, 0.16)');
+            darkBackdrop.addColorStop(1, 'rgba(5, 11, 24, 0)');
+            ctx.fillStyle = darkBackdrop;
+            ctx.fillRect(0, 0, 512, 640);
+
+            ctx.font = '800 375px "Cinzel", "Playfair Display", Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineJoin = 'round';
+
+            // Deep drop shadow for dramatic 3D separation
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.98)';
+            ctx.shadowBlur = 32;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 14;
+            ctx.fillStyle = '#090502';
+            ctx.fillText(char, 256, 336);
+            ctx.restore();
+
+            // Thick dark espresso/obsidian outer stroke for razor-sharp edge contrast
+            ctx.save();
+            ctx.lineWidth = 28;
+            ctx.strokeStyle = '#120802';
+            ctx.strokeText(char, 256, 325);
+            ctx.restore();
+
+            // Secondary rich bronze-amber bevel stroke
+            ctx.save();
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = '#78350f';
+            ctx.strokeText(char, 256, 325);
+            ctx.restore();
+
+            // High-luminance champagne-to-gold metallic gradient fill
+            const goldGrad = ctx.createLinearGradient(0, 115, 0, 520);
+            goldGrad.addColorStop(0.0, '#fffbeb');
+            goldGrad.addColorStop(0.24, '#fde68a');
+            goldGrad.addColorStop(0.50, '#f59e0b');
+            goldGrad.addColorStop(0.76, '#fef3c7');
+            goldGrad.addColorStop(1.0, '#b45309');
+
+            ctx.fillStyle = goldGrad;
+            ctx.fillText(char, 256, 325);
+
+            // Crisp ivory-white upper specular glint
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-atop';
+            const glint = ctx.createLinearGradient(0, 110, 0, 265);
+            glint.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+            glint.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = glint;
+            ctx.fillRect(0, 0, 512, 275);
+            ctx.restore();
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        // Build the 3D Spiral Ribbon of Text: "MERRY CHRISTMAS, ZIZI"
+        function buildCurvedGreetingPhrase(glowTexture, rand) {
+            ribbonTextGroup = new THREE.Group();
+            // Tree base sits at y = -2.35; placing ribbonTextGroup at y = -0.18 centers the spiral cleanly across the mid-tree boughs
+            ribbonTextGroup.position.y = -0.18;
+            scene.add(ribbonTextGroup);
+
+            const phrase = "MERRY CHRISTMAS, ZIZI";
+            const chars = phrase.split('');
+            const totalChars = chars.length;
+
+            // Expanded helical sweep (~1.42 full turns) and vertical span so larger letters stay spacious and uncrowded
+            const totalArc = Math.PI * 2.84;
+            const startAngle = -totalArc * 0.5;
+            const spiralHeight = 2.65;
+            const yStart = -spiralHeight * 0.5;
+
+            // Helper to compute tapered spiral radius that mirrors the spruce bough cone (treeBaseY=0.70..treeTopY=5.68, maxBranchLen=2.26)
+            // Adds +0.52 clearance so larger letters wrap gracefully around the boughs without clipping into the needles
+            const getSpiralRadiusAtT = (t) => {
+                const localY = yStart + t * spiralHeight;
+                const worldTreeY = localY - ribbonTextGroup.position.y - (-2.35);
+                const treeNorm = THREE.MathUtils.clamp((worldTreeY - 0.70) / (5.68 - 0.70), 0.08, 0.92);
+                const boughProfile = Math.pow(1 - treeNorm, 0.82);
+                const boughRadius = 2.26 * boughProfile + 0.14;
+                return boughRadius + 0.52;
+            };
+
+            // Scaled-up letter planes (0.60 x 0.75) for bold, easy-to-read luxury typography
+            const letterGeo = new THREE.PlaneGeometry(0.60, 0.75);
+
+            chars.forEach((char, idx) => {
+                if (char === ' ') return;
+
+                const progress = idx / (totalChars - 1);
+                const angle = startAngle + progress * totalArc;
+                const baseY = yStart + progress * spiralHeight;
+                const radius = getSpiralRadiusAtT(progress);
+
+                const x = Math.sin(angle) * radius;
+                const z = Math.cos(angle) * radius;
+
+                const tex = createLuxuryLetterTexture(char);
+                // Crisp, vivid gold tint tuned so UnrealBloomPass adds a clean aura without blurring edges
+                const mat = new THREE.MeshBasicMaterial({
+                    map: tex,
+                    color: new THREE.Color(1.22, 1.15, 1.02),
+                    transparent: true,
+                    alphaTest: 0.03,
+                    side: THREE.FrontSide,
+                    depthTest: true,
+                    depthWrite: false
+                });
+
+                const mesh = new THREE.Mesh(letterGeo, mat);
+                mesh.position.set(x, baseY, z);
+                mesh.renderOrder = 10;
+
+                // Orient each letter outward along the spiral cylinder while gently tilting along the upward helix pitch
+                mesh.lookAt(x * 2, baseY, z * 2);
+                const pitchAngle = Math.atan2(spiralHeight, radius * totalArc);
+                mesh.rotateX(pitchAngle * 0.65);
+
+                // Subtle readable inner ghost face on the reverse side so letters passing behind the tree remain legible
+                const backMat = new THREE.MeshBasicMaterial({
+                    map: tex,
+                    color: new THREE.Color(0.95, 0.85, 0.65),
+                    transparent: true,
+                    opacity: 0.42,
+                    alphaTest: 0.03,
+                    side: THREE.FrontSide,
+                    depthTest: true,
+                    depthWrite: false
+                });
+                const backMesh = new THREE.Mesh(letterGeo, backMat);
+                backMesh.rotation.y = Math.PI;
+                backMesh.renderOrder = 9;
+                mesh.add(backMesh);
+
+                ribbonTextGroup.add(mesh);
+                letterMeshes.push({
+                    mesh: mesh,
+                    baseY: baseY,
+                    progress: progress,
+                    angle: angle,
+                    phase: idx * 0.28
+                });
+            });
+
+            // Matching 3D Spiral Golden Ribbon Rail following the helix just beneath the larger letters
+            const ribbonArcPoints = [];
+            const ribbonSteps = 180;
+            const ribbonPadT = 0.04;
+            for (let i = 0; i <= ribbonSteps; i++) {
+                const rawT = i / ribbonSteps;
+                const t = -ribbonPadT + rawT * (1 + ribbonPadT * 2);
+                const angle = startAngle + t * totalArc;
+                const y = yStart + t * spiralHeight - 0.34;
+                const r = getSpiralRadiusAtT(THREE.MathUtils.clamp(t, 0, 1)) - 0.04;
+                ribbonArcPoints.push(new THREE.Vector3(
+                    Math.sin(angle) * r,
+                    y,
+                    Math.cos(angle) * r
+                ));
+            }
+            const ribbonCurve = new THREE.CatmullRomCurve3(ribbonArcPoints);
+            const ribbonTubeGeo = new THREE.TubeGeometry(ribbonCurve, 200, 0.015, 8, false);
+            const ribbonTubeMat = new THREE.MeshBasicMaterial({
+                color: new THREE.Color(1.38, 1.12, 0.45),
+                transparent: true,
+                opacity: 0.88
+            });
+            const ribbonTubeMesh = new THREE.Mesh(ribbonTubeGeo, ribbonTubeMat);
+            ribbonTubeMesh.renderOrder = 8;
+            ribbonTextGroup.add(ribbonTubeMesh);
+
+            // Delicate Golden Stardust Trail woven along the 3D spiral
+            const trailCount = 360;
+            const trailGeo = new THREE.BufferGeometry();
+            const trailPositions = new Float32Array(trailCount * 3);
+            const trailPhases = [];
+
+            for (let i = 0; i < trailCount; i++) {
+                const t = -0.05 + (i / trailCount) * 1.10;
+                const angle = startAngle + t * totalArc + (rand() - 0.5) * 0.08;
+                const baseR = getSpiralRadiusAtT(THREE.MathUtils.clamp(t, 0, 1));
+                const rOffset = (rand() - 0.5) * 0.24;
+                const yOffset = (rand() - 0.5) * 0.24 - 0.26;
+                const baseY = yStart + t * spiralHeight + yOffset;
+
+                trailPositions[i * 3] = Math.sin(angle) * (baseR + rOffset);
+                trailPositions[i * 3 + 1] = baseY;
+                trailPositions[i * 3 + 2] = Math.cos(angle) * (baseR + rOffset);
+                trailPhases.push({
+                    baseY: baseY,
+                    phase: rand() * Math.PI * 2
+                });
+            }
+
+            trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+            const trailMat = new THREE.PointsMaterial({
+                color: 0xffd166,
+                size: 0.11,
+                map: glowTexture,
+                transparent: true,
+                opacity: 0.85,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            stardustTrail = new THREE.Points(trailGeo, trailMat);
+            stardustTrail.userData.phases = trailPhases;
+            ribbonTextGroup.add(stardustTrail);
+        }
+
+        // Faceted 3D Beveled Star Geometry
+        function createFacetedStarGeometry(outerRadius, innerRadius, depth) {
+            const shape = new THREE.Shape();
+            const points = 5;
+            for (let i = 0; i < points * 2; i++) {
+                const radius = i % 2 === 0 ? outerRadius : innerRadius;
+                const angle = (i * Math.PI) / points - Math.PI / 2;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+                if (i === 0) shape.moveTo(x, y);
+                else shape.lineTo(x, y);
+            }
+            shape.closePath();
+
+            const geom = new THREE.ExtrudeGeometry(shape, {
+                depth: depth,
+                bevelEnabled: true,
+                bevelSegments: 2,
+                steps: 1,
+                bevelSize: 0.08,
+                bevelThickness: 0.09
+            });
+            geom.center();
+            return geom;
+        }
+
+        // Build Photorealistic Procedural Spruce Tree (Trunk, 28 Tiers of Boughs, 20,000+ Instanced Pine Needles)
+        function buildPhotorealisticSpruceTree(rand) {
+            const barkTex = createBarkTexture();
+
+            // 1. Tapered Textured Wooden Trunk
+            const trunkGeo = new THREE.CylinderGeometry(0.045, 0.35, 5.7, 20, 12);
+            const trunkMat = new THREE.MeshStandardMaterial({
+                map: barkTex,
+                bumpMap: barkTex,
+                bumpScale: 0.04,
+                roughness: 0.92,
+                metalness: 0.02
+            });
+            const trunkMesh = new THREE.Mesh(trunkGeo, trunkMat);
+            trunkMesh.position.y = 2.85;
+            trunkMesh.castShadow = true;
+            trunkMesh.receiveShadow = true;
+            treeGroup.add(trunkMesh);
+
+            // 2. Curved Woody Boughs & Instanced Pine Needles
+            const branchMat = new THREE.MeshStandardMaterial({
+                color: 0x2b190e,
+                roughness: 0.9
+            });
+
+            const needleMatrices = [];
+            const needleColors = [];
+            const branchTips = [];
+
+            const dummy = new THREE.Object3D();
+            const tempColor = new THREE.Color();
+
+            const tierCount = 28;
+            const treeBaseY = 0.70;
+            const treeTopY = 5.68;
+
+            for (let tier = 0; tier < tierCount; tier++) {
+                const t = tier / (tierCount - 1);
+                const yBase = treeBaseY + t * (treeTopY - treeBaseY);
+
+                const profile = Math.pow(1 - t, 0.82);
+                const maxBranchLen = 2.26 * profile + 0.14;
+                const branchesInTier = Math.max(4, Math.round(14 * profile + 4));
+
+                for (let b = 0; b < branchesInTier; b++) {
+                    const azimuth = (b / branchesInTier) * Math.PI * 2 + tier * 0.68 + (rand() - 0.5) * 0.28;
+                    const lenJitter = 0.84 + rand() * 0.32;
+                    const branchLen = maxBranchLen * lenJitter;
+
+                    const droopFactor = (1 - t) * 0.36 - 0.12;
+                    const p0 = new THREE.Vector3(0, yBase, 0);
+                    const p1 = new THREE.Vector3(
+                        Math.cos(azimuth) * branchLen * 0.52,
+                        yBase - branchLen * droopFactor * 0.65,
+                        Math.sin(azimuth) * branchLen * 0.52
+                    );
+                    const p2 = new THREE.Vector3(
+                        Math.cos(azimuth) * branchLen,
+                        yBase - branchLen * droopFactor * 0.38 + 0.08,
+                        Math.sin(azimuth) * branchLen
+                    );
+
+                    const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
+                    const branchRadius = Math.max(0.012, 0.048 * (1 - t * 0.75));
+                    const tubeGeo = new THREE.TubeGeometry(curve, 6, branchRadius, 5, false);
+                    const branchMesh = new THREE.Mesh(tubeGeo, branchMat);
+                    branchMesh.castShadow = true;
+                    treeGroup.add(branchMesh);
+
+                    if (t > 0.04 && t < 0.94) {
+                        branchTips.push({
+                            pos: p2.clone(),
+                            mid: p1.clone(),
+                            t: t,
+                            azimuth: azimuth,
+                            radius: branchLen
+                        });
+                    }
+
+                    const twigSteps = Math.max(4, Math.floor(branchLen * 7.8));
+                    for (let s = 1; s <= twigSteps; s++) {
+                        const st = s / twigSteps;
+                        const pt = curve.getPoint(st);
+                        const tangent = curve.getTangent(st).normalize();
+
+                        const subAngles = [-0.62, 0, 0.62];
+                        for (let sa = 0; sa < subAngles.length; sa++) {
+                            if (st < 0.22 && sa !== 1) continue;
+
+                            const subAngle = subAngles[sa];
+                            const sprigDir = tangent.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), subAngle);
+                            const sprigLen = (0.28 + (1 - st) * 0.18) * (0.65 + profile * 0.45);
+
+                            const needlesInCluster = 5;
+                            for (let n = 0; n < needlesInCluster; n++) {
+                                const nt = n / needlesInCluster;
+                                dummy.position.copy(pt).addScaledVector(sprigDir, nt * sprigLen);
+                                dummy.position.y += (rand() - 0.5) * 0.04;
+
+                                dummy.lookAt(dummy.position.clone().add(sprigDir));
+                                dummy.rotateX((rand() - 0.5) * 0.85 + 0.25);
+                                dummy.rotateZ((n / needlesInCluster) * Math.PI * 2 + rand() * 0.5);
+
+                                const needleScale = (0.76 + rand() * 0.55) * (1 - t * 0.24);
+                                dummy.scale.set(needleScale, needleScale, needleScale * (0.85 + (1 - st) * 0.35));
+                                dummy.updateMatrix();
+                                needleMatrices.push(dummy.matrix.clone());
+
+                                const exposure = st * 0.65 + (sa === 1 ? 0.2 : 0.35) + rand() * 0.2;
+                                if (exposure > 0.96 && rand() > 0.34) {
+                                    tempColor.setRGB(0.78 + rand() * 0.16, 0.86 + rand() * 0.12, 0.94 + rand() * 0.06);
+                                } else {
+                                    const hue = 0.35 + (rand() - 0.5) * 0.045;
+                                    const sat = 0.58 + rand() * 0.24;
+                                    const light = 0.07 + st * 0.11 + rand() * 0.05;
+                                    tempColor.setHSL(hue, sat, light);
+                                }
+                                needleColors.push(tempColor.clone());
+                            }
+                        }
+                    }
+                }
+            }
+
+            const singleBlade = new THREE.ConeGeometry(0.018, 0.22, 4, 1);
+            singleBlade.translate(0, 0.11, 0);
+            singleBlade.rotateX(Math.PI / 2);
+
+            const needleMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.62,
+                metalness: 0.04
+            });
+
+            const instancedNeedles = new THREE.InstancedMesh(singleBlade, needleMat, needleMatrices.length);
+            instancedNeedles.castShadow = true;
+            instancedNeedles.receiveShadow = true;
+
+            for (let i = 0; i < needleMatrices.length; i++) {
+                instancedNeedles.setMatrixAt(i, needleMatrices[i]);
+                instancedNeedles.setColorAt(i, needleColors[i]);
+            }
+            instancedNeedles.instanceMatrix.needsUpdate = true;
+            if (instancedNeedles.instanceColor) instancedNeedles.instanceColor.needsUpdate = true;
+
+            treeGroup.add(instancedNeedles);
+            return branchTips;
+        }
+
+        // Build Wrapped Luxury Gift Boxes with Satin Ribbons & Bows beneath the Tree
+        function buildGiftsUnderTree() {
+            const giftsGroup = new THREE.Group();
+            const giftSpecs = [
+                { w: 0.72, h: 0.46, d: 0.65, x: -1.15, z: 1.05, ry: 0.35, boxColor: 0x991b1b, ribbonColor: 0xfbbf24 },
+                { w: 0.54, h: 0.58, d: 0.54, x: 1.18, z: 0.92, ry: -0.45, boxColor: 0x1e3a8a, ribbonColor: 0xe2e8f0 },
+                { w: 0.62, h: 0.36, d: 0.52, x: 0.42, z: 1.48, ry: 0.18, boxColor: 0x065f46, ribbonColor: 0xf59e0b },
+                { w: 0.48, h: 0.42, d: 0.48, x: -0.48, z: 1.52, ry: -0.25, boxColor: 0xf8fafc, ribbonColor: 0xdc2626 },
+                { w: 0.68, h: 0.44, d: 0.62, x: -1.35, z: -0.75, ry: 0.62, boxColor: 0xb45309, ribbonColor: 0xfef3c7 },
+                { w: 0.58, h: 0.48, d: 0.56, x: 1.25, z: -0.88, ry: -0.3, boxColor: 0x7f1d1d, ribbonColor: 0xfde047 }
+            ];
+
+            giftSpecs.forEach(spec => {
+                const boxGroup = new THREE.Group();
+                boxGroup.position.set(spec.x, spec.h * 0.5 + 0.03, spec.z);
+                boxGroup.rotation.y = spec.ry;
+
+                const boxMat = new THREE.MeshStandardMaterial({
+                    color: spec.boxColor,
+                    roughness: 0.42,
+                    metalness: 0.14
+                });
+                const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(spec.w, spec.h, spec.d), boxMat);
+                boxMesh.castShadow = true;
+                boxMesh.receiveShadow = true;
+                boxGroup.add(boxMesh);
+
+                const ribbonMat = new THREE.MeshStandardMaterial({
+                    color: spec.ribbonColor,
+                    roughness: 0.24,
+                    metalness: 0.68
+                });
+                const band1 = new THREE.Mesh(new THREE.BoxGeometry(spec.w + 0.02, spec.h + 0.02, 0.08), ribbonMat);
+                const band2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, spec.h + 0.02, spec.d + 0.02), ribbonMat);
+                boxGroup.add(band1, band2);
+
+                const bowGeo = new THREE.TorusGeometry(0.085, 0.024, 8, 18);
+                const bow1 = new THREE.Mesh(bowGeo, ribbonMat);
+                bow1.position.set(-0.06, spec.h * 0.5 + 0.05, 0);
+                bow1.rotation.set(0.4, 0.3, 0.5);
+
+                const bow2 = new THREE.Mesh(bowGeo, ribbonMat);
+                bow2.position.set(0.06, spec.h * 0.5 + 0.05, 0);
+                bow2.rotation.set(0.4, -0.3, -0.5);
+
+                boxGroup.add(bow1, bow2);
+                giftsGroup.add(boxGroup);
+            });
+
+            treeGroup.add(giftsGroup);
+        }
+
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+            const rand = mulberry32(20261225);
+            const glowTexture = createSoftGlowTexture();
+            const snowBump = createSnowBumpTexture();
+
+            // 1. Scene & Atmospheric Night Fog
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x050b18, 0.024);
+
+            // 2. Camera Setup (Framed cleanly to showcase both the full tree & the sweeping text ribbon)
+            camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
+            camera.position.set(0, 1.65, 10.6);
+
+            // 3. Photorealistic WebGL Renderer with ACES Filmic Tone Mapping & Soft Shadows
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // 4. Smooth Interactive OrbitControls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.target.set(0, 0.35, 0);
+            controls.minDistance = 5.4;
+            controls.maxDistance = 16.5;
+            controls.maxPolarAngle = Math.PI * 0.53;
+            controls.minPolarAngle = Math.PI * 0.18;
+            controls.update();
+
+            // Procedural HDR-like Reflection Environment Map
+            scene.environment = buildProceduralEnvironment(renderer);
+
+            // 5. Optical Post-Processing Pipeline (Tuned threshold & strength so gold text stays razor-sharp)
+            const renderScene = new THREE.RenderPass(scene, camera);
+            bloomPass = new THREE.UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                0.55,
+                0.45,
+                0.88
+            );
+            composer = new THREE.EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+
+            // 6. Three-Point Cinematic & Hearth Lighting
+            const hemiLight = new THREE.HemisphereLight(0x60a5fa, 0x1e293b, 0.58);
+            scene.add(hemiLight);
+
+            const moonLight = new THREE.DirectionalLight(0xcfe8ff, 1.35);
+            moonLight.position.set(6, 12, 8);
+            moonLight.castShadow = true;
+            moonLight.shadow.mapSize.width = 1024;
+            moonLight.shadow.mapSize.height = 1024;
+            moonLight.shadow.camera.near = 1;
+            moonLight.shadow.camera.far = 30;
+            const d = 5.5;
+            moonLight.shadow.camera.left = -d;
+            moonLight.shadow.camera.right = d;
+            moonLight.shadow.camera.top = d;
+            moonLight.shadow.camera.bottom = -d;
+            moonLight.shadow.bias = -0.0008;
+            scene.add(moonLight);
+
+            const hearthFill = new THREE.PointLight(0xff8c24, 1.65, 18);
+            hearthFill.position.set(-4.5, 1.5, 4.5);
+            scene.add(hearthFill);
+
+            const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.75);
+            rimLight.position.set(-6, 7, -8);
+            scene.add(rimLight);
+
+            // 7. Main Tree Group
+            treeGroup = new THREE.Group();
+            treeGroup.position.y = -2.35;
+            scene.add(treeGroup);
+
+            // Glistening Snow Mound Ground
+            const groundGeo = new THREE.CylinderGeometry(3.8, 7.5, 0.55, 64, 8);
+            const posAttr = groundGeo.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                const vx = posAttr.getX(i);
+                const vy = posAttr.getY(i);
+                const vz = posAttr.getZ(i);
+                if (vy > 0) {
+                    const dist = Math.sqrt(vx * vx + vz * vz);
+                    const drift = Math.sin(vx * 1.4) * Math.cos(vz * 1.4) * 0.08 * Math.min(1, dist * 0.4);
+                    posAttr.setY(i, vy + drift);
+                }
+            }
+            groundGeo.computeVertexNormals();
+
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: 0xe2e8f0,
+                bumpMap: snowBump,
+                bumpScale: 0.035,
+                roughness: 0.48,
+                metalness: 0.08
+            });
+            const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+            groundMesh.position.y = -0.22;
+            groundMesh.receiveShadow = true;
+            treeGroup.add(groundMesh);
+
+            const groundGlowMat = new THREE.MeshBasicMaterial({
+                map: glowTexture,
+                color: 0xffb703,
+                transparent: true,
+                opacity: 0.36,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const groundGlow = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), groundGlowMat);
+            groundGlow.rotation.x = -Math.PI / 2;
+            groundGlow.position.y = 0.07;
+            treeGroup.add(groundGlow);
+
+            // Build Photorealistic Procedural Spruce Tree & Gifts
+            const branchTips = buildPhotorealisticSpruceTree(rand);
+            buildGiftsUnderTree();
+
+            // 8. Faceted Crystal & Gold Star Topper
+            starGroup = new THREE.Group();
+            starGroup.position.y = 5.90;
+            treeGroup.add(starGroup);
+
+            const outerStarGeo = createFacetedStarGeometry(0.48, 0.21, 0.12);
+            const outerStarMat = new THREE.MeshPhysicalMaterial({
+                color: 0xffe599,
+                emissive: 0xffa600,
+                emissiveIntensity: 1.45,
+                roughness: 0.12,
+                metalness: 0.85,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.08
+            });
+            starMesh = new THREE.Mesh(outerStarGeo, outerStarMat);
+            starGroup.add(starMesh);
+
+            const innerStarGeo = createFacetedStarGeometry(0.36, 0.14, 0.16);
+            starCoreMesh = new THREE.Mesh(innerStarGeo, outerStarMat);
+            starCoreMesh.rotation.y = Math.PI / 2;
+            starGroup.add(starCoreMesh);
+
+            const starHaloMat = new THREE.SpriteMaterial({
+                map: glowTexture,
+                color: 0xffcf56,
+                transparent: true,
+                opacity: 0.85,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            starHalo = new THREE.Sprite(starHaloMat);
+            starHalo.scale.set(2.6, 2.6, 1);
+            starGroup.add(starHalo);
+
+            starPointLight = new THREE.PointLight(0xffcf56, 2.8, 10);
+            starGroup.add(starPointLight);
+
+            // 9. Draped Metallic Beaded Garland
+            const garlandPoints = [];
+            const garlandTurns = 5.2;
+            const garlandSteps = 160;
+            for (let i = 0; i <= garlandSteps; i++) {
+                const t = i / garlandSteps;
+                const y = 0.92 + t * 4.55;
+                const sag = Math.sin(t * Math.PI * garlandTurns * 2) * 0.06;
+                const r = (2.12 * Math.pow(1 - t, 0.82) + 0.16);
+                const angle = t * Math.PI * 2 * garlandTurns;
+                garlandPoints.push(new THREE.Vector3(Math.cos(angle) * r, y - sag, Math.sin(angle) * r));
+            }
+            const garlandCurve = new THREE.CatmullRomCurve3(garlandPoints);
+            const garlandGeo = new THREE.TubeGeometry(garlandCurve, 180, 0.018, 6, false);
+            const garlandMat = new THREE.MeshStandardMaterial({
+                color: lightThemes[0].garland,
+                roughness: 0.22,
+                metalness: 0.92,
+                emissive: lightThemes[0].garland,
+                emissiveIntensity: 0.15
+            });
+            garlandMesh = new THREE.Mesh(garlandGeo, garlandMat);
+            treeGroup.add(garlandMesh);
+
+            // 10. 240 Warm Filament Fairy Lights Spiraling Up the Boughs
+            const totalBulbs = 240;
+            const bulbGeo = new THREE.SphereGeometry(0.036, 10, 10);
+            const socketGeo = new THREE.CylinderGeometry(0.018, 0.022, 0.035, 6);
+            const socketMat = new THREE.MeshStandardMaterial({ color: 0x14261c, roughness: 0.8 });
+            const palette = lightThemes[currentLightThemeIndex].bulbs;
+
+            for (let i = 0; i < totalBulbs; i++) {
+                const t = i / totalBulbs;
+                const y = 0.80 + t * 4.76;
+                const profile = Math.pow(1 - t, 0.82);
+                const radiusJitter = 0.72 + rand() * 0.34;
+                const r = (2.18 * profile + 0.12) * radiusJitter;
+                const strand = (i % 3) * ((Math.PI * 2) / 3);
+                const angle = t * Math.PI * 2 * 6.5 + strand + (rand() - 0.5) * 0.35;
+
+                const x = Math.cos(angle) * r;
+                const z = Math.sin(angle) * r;
+
+                const colorHex = palette[i % palette.length];
+                const bulbMat = new THREE.MeshBasicMaterial({
+                    color: new THREE.Color(colorHex).multiplyScalar(1.85)
+                });
+
+                const bulbGroup = new THREE.Group();
+                bulbGroup.position.set(x, y, z);
+
+                const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+                const socket = new THREE.Mesh(socketGeo, socketMat);
+                socket.position.y = 0.032;
+                bulbGroup.add(bulb, socket);
+
+                const spriteMat = new THREE.SpriteMaterial({
+                    map: glowTexture,
+                    color: colorHex,
+                    transparent: true,
+                    opacity: 0.75,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const sprite = new THREE.Sprite(spriteMat);
+                sprite.scale.set(0.32, 0.32, 1);
+                bulbGroup.add(sprite);
+
+                treeGroup.add(bulbGroup);
+                fairyLightBulbs.push({
+                    bulb: bulb,
+                    sprite: sprite,
+                    baseColor: new THREE.Color(colorHex),
+                    phase: rand() * Math.PI * 2,
+                    speed: 1.8 + rand() * 2.4
+                });
+            }
+
+            // Internal Warm Point Lights illuminating pine needles from within
+            const internalHeights = [1.4, 2.7, 4.1];
+            internalHeights.forEach((hy, idx) => {
+                const pLight = new THREE.PointLight(lightThemes[0].treeLightColor, 1.6, 5.8);
+                pLight.position.set(Math.cos(idx * 2.1) * 0.45, hy, Math.sin(idx * 2.1) * 0.45);
+                treeGroup.add(pLight);
+                internalTreeLights.push(pLight);
+            });
+
+            // 11. Glass & Brushed-Metallic Ornaments with Hanging Caps & Hooks
+            const baubleCount = 60;
+            const baubleGeo = new THREE.SphereGeometry(0.115, 24, 24);
+            const capGeo = new THREE.CylinderGeometry(0.026, 0.032, 0.042, 10);
+            const hookGeo = new THREE.TorusGeometry(0.018, 0.004, 6, 12);
+            const capMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.92, roughness: 0.18 });
+            const ornColors = lightThemes[0].ornaments;
+
+            for (let i = 0; i < baubleCount; i++) {
+                const tip = branchTips[Math.floor((i / baubleCount) * branchTips.length)];
+                if (!tip) continue;
+
+                const ornGroup = new THREE.Group();
+                const hangPos = tip.pos.clone().lerp(tip.mid, 0.18);
+                hangPos.y -= 0.11;
+                ornGroup.position.copy(hangPos);
+
+                const cHex = ornColors[i % ornColors.length];
+                const isGlass = i % 3 === 0;
+                const ornMat = new THREE.MeshPhysicalMaterial({
+                    color: cHex,
+                    metalness: isGlass ? 0.18 : 0.88,
+                    roughness: isGlass ? 0.08 : 0.16,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.06,
+                    reflectivity: 1.0,
+                    emissive: cHex,
+                    emissiveIntensity: 0.08
+                });
+
+                const bauble = new THREE.Mesh(baubleGeo, ornMat);
+                bauble.castShadow = true;
+
+                const cap = new THREE.Mesh(capGeo, capMat);
+                cap.position.y = 0.118;
+
+                const hook = new THREE.Mesh(hookGeo, capMat);
+                hook.position.y = 0.145;
+
+                ornGroup.add(bauble, cap, hook);
+                treeGroup.add(ornGroup);
+                ornamentMeshes.push({
+                    mesh: bauble,
+                    group: ornGroup,
+                    phase: rand() * Math.PI * 2
+                });
+            }
+
+            // 12. Build 3D Curved Luminous Greeting: "MERRY CHRISTMAS, ZIZI"
+            buildCurvedGreetingPhrase(glowTexture, rand);
+
+            // 13. Distant Twilight Bokeh Stars Backdrop
+            const bokehCount = 260;
+            const bokehGeo = new THREE.BufferGeometry();
+            const bokehPos = new Float32Array(bokehCount * 3);
+            for (let i = 0; i < bokehCount; i++) {
+                const theta = rand() * Math.PI * 2;
+                const phi = rand() * Math.PI * 0.55;
+                const dist = 26 + rand() * 24;
+                bokehPos[i * 3] = Math.sin(phi) * Math.cos(theta) * dist;
+                bokehPos[i * 3 + 1] = Math.cos(phi) * dist - 3;
+                bokehPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * dist;
+            }
+            bokehGeo.setAttribute('position', new THREE.BufferAttribute(bokehPos, 3));
+            const bokehMat = new THREE.PointsMaterial({
+                color: 0xdbeafe,
+                size: 0.35,
+                map: glowTexture,
+                transparent: true,
+                opacity: 0.55,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            scene.add(new THREE.Points(bokehGeo, bokehMat));
+
+            // 14. Multi-Layered Depth-of-Field Falling Snow Crystals
+            const layerConfigs = [
+                { count: 650, size: 0.08, speedMin: 0.012, speedMax: 0.022, opacity: 0.72, spread: 24 },
+                { count: 320, size: 0.16, speedMin: 0.022, speedMax: 0.038, opacity: 0.88, spread: 18 },
+                { count: 95,  size: 0.30, speedMin: 0.032, speedMax: 0.052, opacity: 0.42, spread: 13 }
+            ];
+
+            layerConfigs.forEach(cfg => {
+                const geo = new THREE.BufferGeometry();
+                const positions = new Float32Array(cfg.count * 3);
+                const vels = [];
+
+                for (let i = 0; i < cfg.count; i++) {
+                    positions[i * 3] = (rand() - 0.5) * cfg.spread;
+                    positions[i * 3 + 1] = rand() * 14 - 3;
+                    positions[i * 3 + 2] = (rand() - 0.5) * cfg.spread;
+                    vels.push({
+                        y: cfg.speedMin + rand() * (cfg.speedMax - cfg.speedMin),
+                        driftX: (rand() - 0.5) * 0.012,
+                        driftZ: (rand() - 0.5) * 0.012,
+                        phase: rand() * Math.PI * 2
+                    });
+                }
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                const mat = new THREE.PointsMaterial({
+                    color: 0xffffff,
+                    size: cfg.size,
+                    map: glowTexture,
+                    transparent: true,
+                    opacity: cfg.opacity,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const pts = new THREE.Points(geo, mat);
+                scene.add(pts);
+                snowLayers.push({ points: pts, vels: vels, spread: cfg.spread });
+            });
+        }
+
+        // Apply Selected Lighting & Ornament Theme
+        function applyLightTheme(themeIdx) {
+            const theme = lightThemes[themeIdx];
+            document.getElementById('light-theme-label').textContent = theme.name;
+
+            fairyLightBulbs.forEach((item, idx) => {
+                const cHex = theme.bulbs[idx % theme.bulbs.length];
+                item.baseColor.setHex(cHex);
+                item.bulb.material.color.copy(item.baseColor).multiplyScalar(1.85);
+                item.sprite.material.color.setHex(cHex);
+            });
+
+            ornamentMeshes.forEach((item, idx) => {
+                const oHex = theme.ornaments[idx % theme.ornaments.length];
+                item.mesh.material.color.setHex(oHex);
+                item.mesh.material.emissive.setHex(oHex);
+            });
+
+            if (garlandMesh) {
+                garlandMesh.material.color.setHex(theme.garland);
+                garlandMesh.material.emissive.setHex(theme.garland);
+            }
+
+            if (starMesh && starCoreMesh && starHalo && starPointLight) {
+                starMesh.material.color.setHex(theme.starCore);
+                starMesh.material.emissive.setHex(theme.starEmissive);
+                starHalo.material.color.setHex(theme.starEmissive);
+                starPointLight.color.setHex(theme.starEmissive);
+            }
+
+            internalTreeLights.forEach(light => {
+                light.color.setHex(theme.treeLightColor);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 3. REAL-TIME ANIMATION & BLOOM POST-PROCESSING LOOP
+         * ============================================================================
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const elapsedTime = clock.getElapsedTime();
+            const delta = clock.getDelta();
+
+            // Update OrbitControls damping
+            if (controls) controls.update();
+
+            // Rotate the Christmas Tree clockwise
+            if (treeGroup && isAutoRotating) {
+                treeGroup.rotation.y += 0.0042;
+            }
+            // Counter-orbit "MERRY CHRISTMAS, ZIZI" along its 3D spiral with a gentle helical lift/wave
+            if (ribbonTextGroup) {
+                const orbitSpeed = textSpeedModes[currentTextSpeedIndex].speed;
+                ribbonTextGroup.rotation.y -= orbitSpeed * 0.012;
+                ribbonTextGroup.position.y = -0.18 + Math.sin(elapsedTime * 0.75) * 0.14;
+
+                for (let i = 0; i < letterMeshes.length; i++) {
+                    const item = letterMeshes[i];
+                    item.mesh.position.y = item.baseY + Math.sin(elapsedTime * 2.1 + item.phase) * 0.04;
+                }
+
+                if (stardustTrail && stardustTrail.userData.phases) {
+                    const pos = stardustTrail.geometry.attributes.position.array;
+                    const phases = stardustTrail.userData.phases;
+                    for (let i = 0; i < phases.length; i++) {
+                        pos[i * 3 + 1] = phases[i].baseY + Math.sin(elapsedTime * 2.4 + phases[i].phase) * 0.04;
+                    }
+                    stardustTrail.geometry.attributes.position.needsUpdate = true;
+                }
+            }
+
+            // Star Topper Radiant Shimmer
+            if (starGroup && starHalo) {
+                starGroup.rotation.y = Math.sin(elapsedTime * 1.1) * 0.4;
+                const pulse = 2.4 + Math.sin(elapsedTime * 2.8) * 0.35;
+                starHalo.scale.set(pulse, pulse, 1);
+                starPointLight.intensity = 2.5 + Math.sin(elapsedTime * 2.8) * 0.55;
+            }
+
+            // Warm Filament Twinkling
+            for (let i = 0; i < fairyLightBulbs.length; i++) {
+                const item = fairyLightBulbs[i];
+                const wave = 0.62 + 0.38 * Math.sin(elapsedTime * item.speed + item.phase);
+                item.bulb.material.color.copy(item.baseColor).multiplyScalar(1.1 + wave * 1.2);
+                const s = 0.24 + wave * 0.16;
+                item.sprite.scale.set(s, s, 1);
+                item.sprite.material.opacity = 0.4 + wave * 0.45;
+            }
+
+            // Subtle Breeze Sway on Hanging Ornaments
+            for (let i = 0; i < ornamentMeshes.length; i++) {
+                const orn = ornamentMeshes[i];
+                orn.group.rotation.z = Math.sin(elapsedTime * 1.4 + orn.phase) * 0.035;
+            }
+
+            // Multi-Layered Snow Drift
+            for (let l = 0; l < snowLayers.length; l++) {
+                const layer = snowLayers[l];
+                const positions = layer.points.geometry.attributes.position.array;
+                const halfSpread = layer.spread * 0.5;
+
+                for (let i = 0; i < layer.vels.length; i++) {
+                    const vel = layer.vels[i];
+                    positions[i * 3 + 1] -= vel.y;
+                    positions[i * 3] += Math.sin(elapsedTime * 0.9 + vel.phase) * 0.005 + vel.driftX;
+                    positions[i * 3 + 2] += Math.cos(elapsedTime * 0.85 + vel.phase) * 0.005 + vel.driftZ;
+
+                    if (positions[i * 3 + 1] < -3.2) {
+                        positions[i * 3 + 1] = 10.5;
+                        positions[i * 3] = (Math.random() - 0.5) * layer.spread;
+                        positions[i * 3 + 2] = (Math.random() - 0.5) * layer.spread;
+                    }
+                    if (positions[i * 3] > halfSpread) positions[i * 3] = -halfSpread;
+                    if (positions[i * 3] < -halfSpread) positions[i * 3] = halfSpread;
+                }
+                layer.points.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // Render via EffectComposer (with UnrealBloomPass)
+            composer.render();
+        }
+
+        /**
+         * ============================================================================
+         * 4. MINIMAL UI CONTROLS & WINDOW LIFECYCLE
+         * ============================================================================
+         */
+        function bindEvents() {
+            // Pause / Spin Toggle
+            document.getElementById('btn-spin-toggle').addEventListener('click', () => {
+                isAutoRotating = !isAutoRotating;
+                document.getElementById('spin-label').textContent = isAutoRotating ? 'Spinning' : 'Paused';
+                document.getElementById('spin-icon').classList.toggle('opacity-40', !isAutoRotating);
+            });
+
+            // Light Theme Switcher
+            document.getElementById('btn-light-theme').addEventListener('click', () => {
+                currentLightThemeIndex = (currentLightThemeIndex + 1) % lightThemes.length;
+                applyLightTheme(currentLightThemeIndex);
+            });
+
+            // Text Orbit Speed Toggle
+            document.getElementById('btn-text-speed').addEventListener('click', () => {
+                currentTextSpeedIndex = (currentTextSpeedIndex + 1) % textSpeedModes.length;
+                document.getElementById('text-speed-label').textContent = textSpeedModes[currentTextSpeedIndex].label;
+            });
+
+            // Hide / Show UI Controls
+            const pill = document.getElementById('control-pill');
+            const showBtn = document.getElementById('btn-show-ui');
+
+            document.getElementById('btn-hide-ui').addEventListener('click', () => {
+                pill.classList.add('hidden');
+                showBtn.classList.remove('hidden');
+            });
+
+            showBtn.addEventListener('click', () => {
+                showBtn.classList.add('hidden');
+                pill.classList.remove('hidden');
+            });
+
+            // Responsive Resize Handling
+            window.addEventListener('resize', () => {
+                if (!renderer || !camera || !composer) return;
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+                composer.setSize(w, h);
+                bloomPass.resolution.set(w, h);
+            });
+        }
+
+        window.onload = function () {
+            // Ensure web fonts (Cinzel) are loaded before painting 3D letter textures
+            const start = () => {
+                initThreeScene();
+                bindEvents();
+                animate();
+            };
+
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(start);
+            } else {
+                start();
+            }
+        };
+    </script>
+</body>
+
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Background Music Page</title>
+  <style>
+    #music-toggle {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 12px);
+      left: calc(env(safe-area-inset-left, 0px) + 12px);
+      z-index: 9999;
+      padding: clamp(8px, 1.8vw, 10px) clamp(12px, 2.5vw, 16px);
+      font-size: clamp(0.875rem, 2vw, 1rem);
+      line-height: 1.2;
+      border: none;
+      border-radius: 999px;
+      background-color: #111827;
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      touch-action: manipulation;
+    }
+
+    #music-toggle:hover {
+      background-color: #1f2937;
+    }
+
+    #music-toggle:focus-visible {
+      outline: 2px solid #60a5fa;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <button id="music-toggle" type="button" aria-pressed="false">CLICK ME, zizi</button>
+  <div id="yt-music-player" style="display: none;"></div>
+
+  <!-- Your existing page content goes here -->
+
+  <script>
+    const VIDEO_ID = "BMaO6VjiMfs";
+    let player;
+    let isPlaying = false;
+
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player("yt-music-player", {
+        height: "0",
+        width: "0",
+        videoId: VIDEO_ID,
+        playerVars: {
+          autoplay: 0,
+          loop: 1,
+          playlist: VIDEO_ID
+        },
+        events: {
+          onStateChange: function (event) {
+            const btn = document.getElementById("music-toggle");
+            if (event.data === YT.PlayerState.PLAYING) {
+              isPlaying = true;
+              btn.textContent = "Pause Music";
+              btn.setAttribute("aria-pressed", "true");
+            } else if (
+              event.data === YT.PlayerState.PAUSED ||
+              event.data === YT.PlayerState.ENDED
+            ) {
+              isPlaying = false;
+              btn.textContent = "Play Music";
+              btn.setAttribute("aria-pressed", "false");
+            }
+          }
+        }
+      });
+    }
+
+    document.getElementById("music-toggle").addEventListener("click", function () {
+      if (!player || typeof player.playVideo !== "function") return;
+
+      if (isPlaying) {
+        player.pauseVideo();
+      } else {
+        player.unMute();
+        player.setVolume(50);
+        player.playVideo();
+      }
+    });
+  </script>
+</body>
+
